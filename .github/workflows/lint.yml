@@ -1,0 +1,69 @@
+name: lint
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions: {}
+
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "0"
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pinned tools
+        run: |
+          bash tools/install-tools.sh "${RUNNER_TEMP}/bin"
+          printf '%s\n' "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+
+      - name: Check Terraform formatting
+        run: terraform fmt -check -recursive -diff
+
+      # Every directory with a versions.tf outside modules/ is a root module.
+      - name: Validate Terraform
+        run: |
+          status=0
+          while IFS= read -r -d '' versions_file; do
+            dir=$(dirname "${versions_file}")
+            echo "::group::terraform validate ${dir}"
+            if ! terraform -chdir="${dir}" init -backend=false -lockfile=readonly; then
+              status=1
+            elif ! terraform -chdir="${dir}" validate; then
+              status=1
+            fi
+            echo "::endgroup::"
+          done < <(find . -name versions.tf -not -path '*/.terraform/*' -not -path './modules/*' -print0)
+          exit "${status}"
+
+      - name: Lint Terraform
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          tflint --init --config "${GITHUB_WORKSPACE}/.tflint.hcl"
+          tflint --recursive --config "${GITHUB_WORKSPACE}/.tflint.hcl"
+
+      - name: Scan Terraform for misconfigurations
+        run: trivy config --config trivy.yaml .
+
+      - name: Lint workflows
+        run: actionlint
+
+      - name: Audit workflows
+        run: zizmor --offline --no-progress .
