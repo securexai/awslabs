@@ -1,0 +1,23 @@
+# syntax=docker/dockerfile:1
+# Project toolbox for awslabs: dev-infra plus the pinned infrastructure tools.
+# The build context is tools/ (see README.md, "Local toolbox").
+ARG BASE_IMAGE=localhost/dev-infra:fedora-45
+FROM ${BASE_IMAGE}
+
+LABEL org.opencontainers.image.title="dev-infra-awslabs"
+LABEL org.opencontainers.image.description="dev-infra plus pinned Terraform, TFLint, Trivy, actionlint and zizmor"
+
+# Toolbx shares HOME. Keep provider, plugin and scanner caches in container
+# storage; the directories are sticky because the host UID is unknown at build.
+ENV TF_PLUGIN_CACHE_DIR=/opt/terraform-plugin-cache
+ENV TFLINT_PLUGIN_DIR=/opt/tflint-plugins
+ENV TRIVY_CACHE_DIR=/opt/trivy-cache
+ENV CHECKPOINT_DISABLE=1
+RUN mkdir -p /opt/terraform-plugin-cache /opt/tflint-plugins /opt/trivy-cache \
+ && chmod 1777 /opt/terraform-plugin-cache /opt/tflint-plugins /opt/trivy-cache
+
+# Versions and SHA-256 digests live in versions.env; CI uses the same script.
+COPY versions.env install-tools.sh /usr/share/awslabs-tools/
+RUN bash /usr/share/awslabs-tools/install-tools.sh /usr/local/bin \
+ && terraform version && tflint --version && trivy --version \
+ && actionlint -version && zizmor --version
