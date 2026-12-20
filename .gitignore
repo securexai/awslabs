@@ -1,0 +1,26 @@
+# Terraform working directories, state and plans. State lives in S3; a local
+# copy exists only during the first bootstrap run and must never be committed.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+
+# Local overrides (bootstrap/README.md uses backend_override.tf once).
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Variable files can hold environment-specific or sensitive values. Defaults
+# live in variables.tf; commit only *.example.tfvars.
+*.tfvars
+*.tfvars.json
+!*.example.tfvars
+
+# CLI configuration and local environment files.
+.terraformrc
+terraform.rc
+.env
+.env.*

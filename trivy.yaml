@@ -1,0 +1,14 @@
+# Trivy settings shared by the terraform_trivy pre-commit hook and the lint
+# workflow. HIGH and CRITICAL misconfigurations fail the check.
+exit-code: 1
+severity:
+  - HIGH
+  - CRITICAL
+scan:
+  skip-dirs:
+    - "**/.terraform"
+# Terraform only. tools/Containerfile is a local Toolbx development image, not
+# a deployed workload, so the generic Dockerfile checks do not apply to it.
+misconfiguration:
+  scanners:
+    - terraform
